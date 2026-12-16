@@ -15,6 +15,8 @@ export const env = {
   sanityProjectId: clean(process.env.EXPO_PUBLIC_SANITY_PROJECT_ID),
   sanityDataset: clean(process.env.EXPO_PUBLIC_SANITY_DATASET) || 'production',
   stripeKey: clean(process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY),
+  // False when the key is missing or is still a placeholder like pk_test_xxxx.
+  stripeReady: /^pk_(test|live)_[A-Za-z0-9]{20,}$/.test(clean(process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY)),
   googleWebClientId: googleReady ? googleWeb : '',
   googleIosClientId: googleReady ? googleIos : '',
   googleAndroidClientId: googleReady ? googleAndroid : '',

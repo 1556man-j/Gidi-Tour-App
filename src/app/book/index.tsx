@@ -13,7 +13,7 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { Sheet } from '@/components/ui/Sheet';
 import { Text } from '@/components/ui/Text';
 import { toast } from '@/components/ui/Toast';
-import { openDlocalCheckout, payWithStripe, pollUntilSettled } from '@/features/payment';
+import { openHostedCheckout, payWithStripe, pollUntilSettled } from '@/features/payment';
 import { useBootstrap } from '@/hooks/useBootstrap';
 import { ApiError } from '@/lib/api';
 import { countryDialCodes } from '@/lib/data';
@@ -23,6 +23,7 @@ import { imageUrl } from '@/lib/sanity';
 import { fetchBookingStatus, startBookingPayment, type BookingPayload } from '@/lib/services';
 import { useAuth } from '@/stores/auth';
 import { draftTotalGBP, useBookingDraft } from '@/stores/booking';
+import { giftSplit, useGiftCode } from '@/stores/giftCode';
 import { colors, fonts, springs } from '@/theme';
 
 const LABELS = ['Tours', 'Dates', 'Extras', 'Details', 'Pay'];
@@ -58,6 +59,8 @@ export default function BookScreen() {
   if (status === 'guest') return <Redirect href={{ pathname: '/login', params: { redirectTo: '/book' } }} />;
 
   const total = draftTotalGBP(d.tours);
+  const gift = useGiftCode();
+  const giftPay = gift.code ? giftSplit(total, gift.balanceGbp).pay : total;
 
   const validate = (s: number): Errors => {
     const e: Errors = {};
@@ -103,15 +106,18 @@ export default function BookScreen() {
         addOns: d.addOns, customAddOn: d.addOns.includes('custom') ? d.customAddOn.trim() : '',
         tours: d.tours.map((t) => ({ id: t.slug, travelers: t.travelers, image: imageUrl(t.image) })),
       };
-      const start = await startBookingPayment(boot.paymentProvider, payload, total);
+      const giftCode = useGiftCode.getState().code;
+      const start = await startBookingPayment(boot.paymentProvider, payload, total, giftCode);
       let ok = false;
-      if (start.provider === 'stripe') {
+      if (start.provider === 'free') {
+        ok = true; // a gift card covered the whole booking, so there is nothing to pay
+      } else if (start.provider === 'stripe') {
         const res = await payWithStripe(start.clientSecret, { name: payload.name, email: payload.email });
         if (res.status === 'canceled') { toast.info('Payment cancelled. You have not been charged.'); return; }
         if (res.status === 'failed') { toast.error(res.message || 'Payment failed. Please try again.'); return; }
         ok = true;
       } else {
-        await openDlocalCheckout(start.redirectUrl);
+        await openHostedCheckout(start.redirectUrl);
         setWaiting(true);
         const r = await pollUntilSettled(() => fetchBookingStatus(start.id), { tries: 20 });
         if (r === 'failed') { toast.error('Your payment did not go through.'); return; }
@@ -119,6 +125,7 @@ export default function BookScreen() {
       }
       if (ok) {
         haptic.success();
+        useGiftCode.getState().clear();
         d.reset();
         qc.invalidateQueries({ queryKey: ['entries'] });
         router.replace({ pathname: '/book/confirmation', params: { id: start.id } });
@@ -170,7 +177,7 @@ export default function BookScreen() {
           {step < 4 ? (
             <Button title={`Continue · ${boot.money(total)}`} onPress={next} />
           ) : (
-            <Button title={`Pay ${boot.money(total)}`} variant="accent" loading={paying} onPress={pay} />
+            <Button title={giftPay === 0 ? 'Use gift card' : `Pay ${boot.money(giftPay)}`} variant="accent" loading={paying} onPress={pay} />
           )}
         </View>
       </View>

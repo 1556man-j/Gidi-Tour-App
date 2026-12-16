@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { queryClient } from '@/lib/queryClient';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { queryClient, isOfflineSafe } from '@/lib/queryClient';
+import { installCrashReporting } from '@/lib/crash';
+import { reportCrash } from '@/lib/engage';
+import { SavedSync } from '@/components/SavedSync';
 import { useFonts } from 'expo-font';
 import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, Geist_800ExtraBold } from '@expo-google-fonts/geist';
 import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
@@ -18,6 +23,25 @@ import { usePrefs } from '@/stores/prefs';
 import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+installCrashReporting();
+
+// Public content is kept on the phone for a week, so tours and stories still open with no signal.
+const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: 'gidi.query-cache', throttleTime: 2000 });
+const persistOptions = { persister, maxAge: 1000 * 60 * 60 * 24 * 7, buster: '1', dehydrateOptions: { shouldDehydrateQuery: isOfflineSafe } };
+
+/** If a screen crashes, show a friendly message instead of a blank screen, and tell us about it. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+  useEffect(() => { reportCrash(error, 'screen-error'); }, [error]);
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+      <Text style={{ fontSize: 22, fontWeight: '700', color: colors.ink, textAlign: 'center' }}>Something went wrong</Text>
+      <Text style={{ fontSize: 15, color: colors.muted, textAlign: 'center', marginTop: 10, marginBottom: 24 }}>We’ve been told about it. Please try again.</Text>
+      <Pressable onPress={retry} style={{ backgroundColor: colors.green, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 }}>
+        <Text style={{ color: colors.white, fontWeight: '700' }}>Try again</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -36,7 +60,8 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+          <SavedSync />
           <PaymentsProvider>
             <StatusBar style="dark" />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream }, animation: 'slide_from_right' }}>
@@ -52,7 +77,7 @@ export default function RootLayout() {
             <ToastHost />
             {intro ? <IntroSplash onDone={done} /> : null}
           </PaymentsProvider>
-        </QueryClientProvider>
+        </PersistQueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

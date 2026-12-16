@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -33,6 +33,9 @@ export default function ToursTab() {
   const [country, setCountry] = useState('All');
   const [sort, setSort] = useState<SortId>('popular');
   const [sortOpen, setSortOpen] = useState(false);
+  const PAGE = 8;
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => { setShown(PAGE); }, [q, category, country, sort]);
 
   const y = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => { y.value = e.contentOffset.y; });
@@ -86,7 +89,9 @@ export default function ToursTab() {
       </Animated.View>
 
       <Animated.FlatList
-        data={isLoading ? [] : list}
+        data={isLoading ? [] : list.slice(0, shown)}
+        onEndReachedThreshold={0.6}
+        onEndReached={() => { if (shown < list.length) setShown((n) => n + PAGE); }}
         keyExtractor={(t) => t._id}
         onScroll={onScroll}
         scrollEventThrottle={16}

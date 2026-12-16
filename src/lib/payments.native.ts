@@ -9,6 +9,7 @@ export async function payWithStripe(clientSecret: string, who: { name: string; e
     await new Promise((r) => setTimeout(r, 900));
     return { status: 'paid' };
   }
+  if (!env.stripeReady) return { status: 'failed', message: 'Card payments are not set up in this version of the app yet. Please use the website or update the app.' };
   const init = await initPaymentSheet({
     merchantDisplayName: 'Gidi Tour',
     paymentIntentClientSecret: clientSecret,

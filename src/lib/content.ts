@@ -6,7 +6,7 @@ import type { Article, Destination, Faq, JobPosition, Review, SiteSettings, Stor
 const wait = <T,>(v: T, ms = 350) => new Promise<T>((r) => setTimeout(() => r(v), ms));
 
 export const getTours = (): Promise<Tour[]> =>
-  env.mock ? wait(mock.mockTours) : groq<Tour[]>(`*[_type == "tour"] | order(title asc){ _id, title, slug, country, countrySlug, category, image, duration, groupSize, price, rating, reviewCount, summary, popular }`);
+  env.mock ? wait(mock.mockTours) : groq<Tour[]>(`*[_type == "tour"] | order(title asc){ _id, title, slug, country, countrySlug, category, image, duration, groupSize, price, rating, reviewCount, summary, popular, available, unavailableNote }`);
 
 export const getTour = (slug: string): Promise<Tour | null> =>
   env.mock
@@ -36,7 +36,7 @@ export const getStoreProducts = (): Promise<StoreProduct[]> =>
   env.mock
     ? wait(mock.mockProducts)
     : groq<StoreProduct[]>(
-        `*[_type == "storeProduct" && !(category == "magazine" && isFree != true)] | order(category asc, title asc){
+        `*[_type == "storeProduct" && category != "giftcard" && !(category == "magazine" && isFree != true)] | order(category asc, title asc){
           _id, category, title, slug, image, description, price, popular, isFree,
           issueNumber, publishDate, sku, variants, stock
         }`
@@ -77,7 +77,7 @@ export const getSiteSettings = (): Promise<SiteSettings | null> =>
   env.mock ? wait(mock.mockSettings) : groq<SiteSettings | null>(`*[_type == "siteSettings"][0]`);
 
 /** Home only needs a handful of each, so ask Sanity for just those instead of everything. */
-const TOUR_CARD = `_id, title, slug, country, countrySlug, category, image, duration, groupSize, price, rating, reviewCount, summary, popular`;
+const TOUR_CARD = `_id, title, slug, country, countrySlug, category, image, duration, groupSize, price, rating, reviewCount, summary, popular, available, unavailableNote`;
 export const getHomeTours = (): Promise<Tour[]> =>
   env.mock ? wait(mock.mockTours.slice(0, 8)) : groq<Tour[]>(`*[_type == "tour"] | order(popular desc, reviewCount desc)[0...8]{ ${TOUR_CARD} }`);
 export const getHomeDestinations = (): Promise<Destination[]> =>

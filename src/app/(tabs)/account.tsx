@@ -5,9 +5,10 @@ import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookOpen, Briefcase, CircleHelp, FileText, Heart, Info, LogOut, Mail, Newspaper, Receipt, Shield, Cookie, Ticket, UserRound, Luggage, MessageCircle, ArrowLeftRight, Map as MapIcon, Clock, Trash2 } from 'lucide-react-native';
+import { BookOpen, Briefcase, CircleHelp, FileText, Heart, Info, LogOut, Mail, Newspaper, Receipt, Shield, Cookie, Ticket, UserRound, Luggage, Plane, MessageCircle, ArrowLeftRight, Map as MapIcon, Clock, Trash2 } from 'lucide-react-native';
 import { Avatar } from '@/components/account/Avatar';
 import { MenuGroup, MenuRow } from '@/components/account/MenuRow';
+import { OffersRow } from '@/components/account/OffersRow';
 import { Button } from '@/components/ui/Button';
 import { Heading } from '@/components/ui/Heading';
 import { Reveal } from '@/components/ui/Reveal';
@@ -95,10 +96,12 @@ export default function Account() {
           </Reveal>
           <Reveal index={2}>
             <MenuGroup title="My trips">
+              <MenuRow icon={<Plane size={18} color={colors.greenDeep} />} label="My next trip" onPress={go('/account/trip')} />
               <MenuRow icon={<Ticket size={18} color={colors.greenDeep} />} label="My bookings" onPress={go('/account/bookings')} />
               {hasChats ? <MenuRow icon={<MessageCircle size={18} color={colors.greenDeep} />} label={chats.data?.isGuide ? 'Messages & guide inbox' : 'Messages'} hint={unread ? `${unread} new` : undefined} onPress={go('/messages')} /> : null}
               <MenuRow icon={<Heart size={18} color={colors.greenDeep} />} label="Saved tours" onPress={go('/account/saved')} />
-              <MenuRow icon={<UserRound size={18} color={colors.greenDeep} />} label="Edit profile" onPress={go('/account/profile')} last />
+              <MenuRow icon={<UserRound size={18} color={colors.greenDeep} />} label="Edit profile" onPress={go('/account/profile')} />
+              <OffersRow />
             </MenuGroup>
           </Reveal>
           <Reveal index={3}>

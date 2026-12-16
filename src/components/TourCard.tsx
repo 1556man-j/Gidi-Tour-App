@@ -32,6 +32,11 @@ function TourCardBase({ tour, width = 276, height = 380 }: { tour: Tour; width?:
         <SaveButton slug={tour.slug.current} dark />
       </View>
       <View style={styles.bottom}>
+        {tour.available === false ? (
+          <View style={{ alignSelf: 'flex-start', backgroundColor: colors.orange, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 8 }}>
+            <Text style={{ fontFamily: fonts.semibold, fontSize: 12 }} color={colors.white}>Not available</Text>
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 6 }}>
           <MapPin size={13} color="rgba(255,255,255,0.8)" />
           <Text v="small" color="rgba(255,255,255,0.85)">{tour.country}</Text>
@@ -67,6 +72,7 @@ function TourRowBase({ tour }: { tour: Tour }) {
         <View>
           <Text v="caption" color={colors.green}>{tour.country.toUpperCase()}</Text>
           <Text v="h3" numberOfLines={2} style={{ marginTop: 3 }}>{tour.title}</Text>
+          {tour.available === false ? <Text v="small" color={colors.orange} numberOfLines={2} style={{ marginTop: 2 }}>Not available{tour.unavailableNote ? ` · ${tour.unavailableNote}` : ''}</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <View style={{ gap: 3 }}>

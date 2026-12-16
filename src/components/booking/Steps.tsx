@@ -9,6 +9,8 @@ import { addOnOptions, countryDialCodes, tripTypes } from '@/lib/data';
 import { daysBetween, formatDate } from '@/lib/format';
 import { useBootstrap } from '@/hooks/useBootstrap';
 import { draftTotalGBP, useBookingDraft, type DraftTour } from '@/stores/booking';
+import { GiftCodeBox } from '@/components/GiftCodeBox';
+import { giftSplit, useGiftCode } from '@/stores/giftCode';
 import { AppImage } from '@/components/ui/AppImage';
 import { Calendar } from '@/components/ui/Calendar';
 import { Chip } from '@/components/ui/Chip';
@@ -40,7 +42,7 @@ export function StepTours({ error }: { error?: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const { data } = useQuery({ queryKey: ['tours'], queryFn: getTours });
-  const list = useMemo(() => (data ?? []).filter((t) => !tours.some((d) => d.slug === t.slug.current) && (t.title + t.country).toLowerCase().includes(q.toLowerCase())), [data, tours, q]);
+  const list = useMemo(() => (data ?? []).filter((t) => t.available !== false && !tours.some((d) => d.slug === t.slug.current) && (t.title + t.country).toLowerCase().includes(q.toLowerCase())), [data, tours, q]);
 
   return (
     <View>
@@ -208,6 +210,8 @@ export function StepReview({ details }: { details: Details }) {
   const d = useBookingDraft();
   const { money, paymentProvider, currency } = useBootstrap();
   const total = draftTotalGBP(d.tours);
+  const gift = useGiftCode();
+  const split = giftSplit(total, gift.code ? gift.balanceGbp : 0);
   const travellers = Math.max(1, ...d.tours.map((t) => t.travelers));
   const row = (k: string, v: string) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 7 }}>
@@ -240,13 +244,21 @@ export function StepReview({ details }: { details: Details }) {
           <Text v="h3">Total</Text>
           <Text style={{ fontFamily: fonts.bold, fontSize: 28, letterSpacing: -1 }}>{money(total)}</Text>
         </View>
+        {gift.code ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+            <Text v="body" color={colors.muted}>After gift card</Text>
+            <Text v="bodyStrong" color={colors.green}>{split.pay === 0 ? 'Nothing to pay' : money(split.pay)}</Text>
+          </View>
+        ) : null}
         {currency.code !== 'GBP' ? <Text v="small" color={colors.muted} style={{ marginTop: 4, textAlign: 'right' }}>Priced in {currency.code} at today’s rate</Text> : null}
       </View>
 
+      <GiftCodeBox totalGbp={total} />
+
       <View style={{ flexDirection: 'row', gap: 12, backgroundColor: colors.greenSoft, borderRadius: radius.lg, padding: 16, marginTop: 14, alignItems: 'center' }}>
-        {paymentProvider === 'dlocal' ? <Landmark size={22} color={colors.greenDeep} /> : <CreditCard size={22} color={colors.greenDeep} />}
+        {paymentProvider !== 'stripe' ? <Landmark size={22} color={colors.greenDeep} /> : <CreditCard size={22} color={colors.greenDeep} />}
         <Text v="small" color={colors.greenDeep} style={{ flex: 1, fontFamily: fonts.medium }}>
-          {paymentProvider === 'dlocal' ? 'Pay in your local currency through dLocal’s secure checkout.' : 'Pay securely with card, Apple Pay or Google Pay.'}
+          {paymentProvider !== 'stripe' ? 'Pay in your local currency by card, bank transfer or mobile money through Flutterwave’s secure checkout.' : 'Pay securely with card, Apple Pay or Google Pay.'}
         </Text>
       </View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 14, paddingHorizontal: 4 }}>

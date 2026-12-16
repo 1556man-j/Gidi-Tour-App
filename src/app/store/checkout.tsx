@@ -12,12 +12,14 @@ import { Reveal } from '@/components/ui/Reveal';
 import { Text } from '@/components/ui/Text';
 import { toast } from '@/components/ui/Toast';
 import { useBootstrap } from '@/hooks/useBootstrap';
-import { openDlocalCheckout, payWithStripe, pollUntilSettled } from '@/features/payment';
+import { openHostedCheckout, payWithStripe, pollUntilSettled } from '@/features/payment';
 import { ApiError } from '@/lib/api';
 import { EMAIL_RE } from '@/lib/format';
 import { fetchOrderStatus, startStoreCheckout } from '@/lib/services';
 import { useAuth } from '@/stores/auth';
 import { cartSubtotal, useCart } from '@/stores/cart';
+import { GiftCodeBox } from '@/components/GiftCodeBox';
+import { giftSplit, useGiftCode } from '@/stores/giftCode';
 import { colors, fonts, radius, shadow } from '@/theme';
 
 type Errors = Record<string, string>;
@@ -42,6 +44,8 @@ export default function CheckoutScreen() {
   const subtotal = cartSubtotal(items);
   const hasMerch = items.some((i) => i.category === 'merchandise');
   const allFree = subtotal === 0 && !hasMerch;
+  const gift = useGiftCode();
+  const payNow = gift.code ? giftSplit(subtotal, gift.balanceGbp).pay : subtotal;
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -84,6 +88,7 @@ export default function CheckoutScreen() {
   const finish = (id: string) => {
     done.current = true;
     useCart.getState().clear();
+    useGiftCode.getState().clear();
     router.replace(`/store/confirmation?id=${encodeURIComponent(id)}`);
   };
 
@@ -98,7 +103,7 @@ export default function CheckoutScreen() {
         ...(hasMerch ? { shipping: { address: address.trim(), city: city.trim(), country: country.trim(), postcode: postcode.trim() } } : {}),
       };
       const titles = Object.fromEntries(items.map((i) => [i.id, { title: i.title, price: i.price, category: i.category }]));
-      const start = await startStoreCheckout(provider, payload, { subtotalGBP: subtotal, titles });
+      const start = await startStoreCheckout(provider, payload, { subtotalGBP: subtotal, titles }, allFree ? null : gift.code);
 
       if (start.provider === 'free') return finish(start.id);
 
@@ -113,7 +118,7 @@ export default function CheckoutScreen() {
         return finish(start.id);
       }
 
-      await openDlocalCheckout(start.redirectUrl);
+      await openHostedCheckout(start.redirectUrl);
       setWaiting(true);
       const r = await pollUntilSettled(() => fetchOrderStatus(start.id));
       setWaiting(false);
@@ -131,7 +136,7 @@ export default function CheckoutScreen() {
   };
 
   const note = allFree ? 'No payment needed. We will email your download links.'
-    : paymentProvider === 'dlocal' ? 'Pay in your local currency securely via dLocal.'
+    : paymentProvider !== 'stripe' ? 'Pay in your local currency securely through Flutterwave.'
     : 'Pay securely with card, Apple Pay or Google Pay.';
 
   return (
@@ -176,14 +181,16 @@ export default function CheckoutScreen() {
           </View>
         </Card>
 
-        <Reveal index={3} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 6 }}>
+        {!allFree ? <GiftCodeBox totalGbp={subtotal} /> : null}
+
+        <Reveal index={3} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 6, marginTop: 14 }}>
           <Lock size={16} color={colors.greenDeep} />
           <Text v="small" color={colors.muted} style={{ flex: 1 }}>{note}</Text>
         </Reveal>
       </ScrollView>
 
       <View style={[{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 12, backgroundColor: colors.white, borderRadius: 32, padding: 12 }, shadow.float]}>
-        <Button title={allFree ? 'Get my free issue' : `Pay ${money(subtotal)}`} variant={allFree ? 'accent' : 'primary'} loading={busy && !waiting} onPress={pay} />
+        <Button title={allFree ? 'Get my free issue' : payNow === 0 ? 'Use gift card' : `Pay ${money(payNow)}`} variant={allFree ? 'accent' : 'primary'} loading={busy && !waiting} onPress={pay} />
       </View>
       <ProcessingOverlay visible={waiting} />
     </View>

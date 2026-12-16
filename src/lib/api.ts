@@ -21,7 +21,7 @@ export function configureApi(opts: { getToken: () => string | null; onUnauthoriz
 }
 
 interface Options {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   form?: FormData;
   auth?: boolean;

@@ -162,10 +162,11 @@ export interface BookingPayload {
   tours: { id: string; travelers: number; image?: string }[];
 }
 export type PaymentStart =
+  | { provider: 'free'; id: string } // a gift card covered the whole booking
   | { provider: 'stripe'; clientSecret: string; id: string }
-  | { provider: 'dlocal'; redirectUrl: string; id: string };
+  | { provider: 'redirect'; redirectUrl: string; id: string }; // Flutterwave (or dLocal): a hosted payment page
 
-export async function startBookingPayment(provider: PaymentProvider, p: BookingPayload, totalGBP: number): Promise<PaymentStart> {
+export async function startBookingPayment(provider: PaymentProvider, p: BookingPayload, totalGBP: number, giftCode?: string | null): Promise<PaymentStart> {
   if (env.mock) {
     const id = `bk_${uid()}`;
     mockState.entries.unshift({
@@ -176,11 +177,14 @@ export async function startBookingPayment(provider: PaymentProvider, p: BookingP
     mockState.statuses[id] = { at: Date.now() + 1200, status: 'paid' };
     return wait({ provider: 'stripe' as const, clientSecret: 'mock_secret', id }, 600);
   }
-  if (provider === 'dlocal') {
-    const r = await api<{ redirectUrl: string; bookingId: string }>('/api/book/dlocal/init', { body: p });
-    return { provider: 'dlocal', redirectUrl: r.redirectUrl, id: r.bookingId };
+  const body = giftCode ? { ...p, giftCode } : p;
+  if (provider !== 'stripe') {
+    const r = await api<{ redirectUrl?: string; free?: boolean; bookingId: string }>(`/api/book/${provider}/init`, { body });
+    if (r.free || !r.redirectUrl) return { provider: 'free', id: r.bookingId };
+    return { provider: 'redirect', redirectUrl: r.redirectUrl, id: r.bookingId };
   }
-  const r = await api<{ clientSecret: string; bookingId: string }>('/api/book/stripe/init', { body: p });
+  const r = await api<{ clientSecret?: string; free?: boolean; bookingId: string }>('/api/book/stripe/init', { body });
+  if (r.free || !r.clientSecret) return { provider: 'free', id: r.bookingId };
   return { provider: 'stripe', clientSecret: r.clientSecret, id: r.bookingId };
 }
 
@@ -212,10 +216,11 @@ export interface StoreCheckoutPayload {
 export type StoreStart =
   | { provider: 'free'; id: string }
   | { provider: 'stripe'; clientSecret: string; id: string }
-  | { provider: 'dlocal'; redirectUrl: string; id: string };
+  | { provider: 'redirect'; redirectUrl: string; id: string };
 
 export async function startStoreCheckout(
-  provider: PaymentProvider | 'free', p: StoreCheckoutPayload, meta: { subtotalGBP: number; titles: Record<string, { title: string; price: number; category: 'magazine' | 'merchandise' }> }
+  provider: PaymentProvider | 'free', p: StoreCheckoutPayload, meta: { subtotalGBP: number; titles: Record<string, { title: string; price: number; category: 'magazine' | 'merchandise' }> },
+  giftCode?: string | null
 ): Promise<StoreStart> {
   if (env.mock) {
     const id = `ord_${uid()}`;
@@ -231,11 +236,14 @@ export async function startStoreCheckout(
     const r = await api<{ orderId: string }>('/api/store/checkout/free', { body: p });
     return { provider: 'free', id: r.orderId };
   }
-  if (provider === 'dlocal') {
-    const r = await api<{ redirectUrl: string; orderId: string }>('/api/store/checkout/dlocal/init', { body: p });
-    return { provider: 'dlocal', redirectUrl: r.redirectUrl, id: r.orderId };
+  const body = giftCode ? { ...p, giftCode } : p;
+  if (provider !== 'stripe') {
+    const r = await api<{ redirectUrl?: string; free?: boolean; orderId: string }>(`/api/store/checkout/${provider}/init`, { body });
+    if (r.free || !r.redirectUrl) return { provider: 'free', id: r.orderId };
+    return { provider: 'redirect', redirectUrl: r.redirectUrl, id: r.orderId };
   }
-  const r = await api<{ clientSecret: string; orderId: string }>('/api/store/checkout/stripe/init', { body: p });
+  const r = await api<{ clientSecret?: string; free?: boolean; orderId: string }>('/api/store/checkout/stripe/init', { body });
+  if (r.free || !r.clientSecret) return { provider: 'free', id: r.orderId };
   return { provider: 'stripe', clientSecret: r.clientSecret, id: r.orderId };
 }
 

@@ -5,8 +5,8 @@ import { payWithStripe, type PayResult } from '@/lib/payments';
 export type { PayResult };
 export { payWithStripe };
 
-/** dLocal (Nigeria, Ghana, Kenya, etc.) is a hosted page: open it in the in-app browser and wait for the person to come back. */
-export async function openDlocalCheckout(url: string): Promise<void> {
+/** Flutterwave (Nigeria, Ghana, Kenya, etc.) is a hosted page: open it in the in-app browser and wait for the person to come back. */
+export async function openHostedCheckout(url: string): Promise<void> {
   await WebBrowser.openBrowserAsync(url, {
     presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
     toolbarColor: colors.cream,

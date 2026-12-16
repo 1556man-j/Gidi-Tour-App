@@ -19,6 +19,7 @@ import { openBookingChat } from '@/lib/chat';
 import { fetchEntryDetail } from '@/lib/services';
 import { toast } from '@/components/ui/Toast';
 import { useAuth } from '@/stores/auth';
+import { CancelCard, TripReviews } from '@/components/booking/EngageCards';
 import { colors, fonts, radius, shadow } from '@/theme';
 
 function Card({ title, children }: { title?: string; children: React.ReactNode }) {
@@ -72,6 +73,11 @@ export default function BookingDetail() {
                   <Text v="small" color={colors.muted} style={{ marginTop: 4, marginBottom: 12 }}>Ask about meeting points, timings and what to bring. Payments only happen through Gidi Tour.</Text>
                   <Button title="Message your guide" size="md" loading={chat.isPending} icon={<MessageCircle size={18} color={colors.white} />} onPress={() => chat.mutate()} />
                 </Card>
+              </Reveal>
+            ) : null}
+            {b && b.paymentStatus === 'paid' ? (
+              <Reveal index={1}>
+                {new Date(b.endDate || b.startDate || 0).getTime() < Date.now() ? <TripReviews booking={b} /> : <CancelCard booking={b} />}
               </Reveal>
             ) : null}
             {b ? (

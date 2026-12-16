@@ -84,7 +84,7 @@ export default function TourDetail() {
   const onPage = useCallback((e: { nativeEvent: { contentOffset: { x: number } } }) => setPage(Math.round(e.nativeEvent.contentOffset.x / W)), []);
 
   const book = () => {
-    if (!tour) return;
+    if (!tour || tour.available === false) return;
     haptic.medium();
     if (!requireAuth('/book')) {
       addTour({ slug: tour.slug.current, title: tour.title, country: tour.country, price: tour.price, image: tour.image });
@@ -223,7 +223,14 @@ export default function TourDetail() {
             <Text v="caption" color="rgba(247,243,234,0.6)">FROM · PER PERSON</Text>
             <Text style={{ fontFamily: fonts.bold, fontSize: 24, letterSpacing: -0.8 }} color={colors.cream}>{money(tour.price)}</Text>
           </View>
-          <Button title="Book this tour" variant="accent" size="md" full={false} onPress={book} />
+          {tour.available === false ? (
+            <View style={{ flex: 1, paddingRight: 14, paddingLeft: 12 }}>
+              <Text v="bodyStrong" color={colors.orange} style={{ textAlign: 'right' }}>Not available right now</Text>
+              {tour.unavailableNote ? <Text v="small" color="rgba(247,243,234,0.75)" style={{ textAlign: 'right' }} numberOfLines={3}>{tour.unavailableNote}</Text> : null}
+            </View>
+          ) : (
+            <Button title="Book this tour" variant="accent" size="md" full={false} onPress={book} />
+          )}
         </View>
       </Animated.View>
     </View>

@@ -21,6 +21,9 @@ export interface Tour {
   highlights?: string[];
   includes?: string[];
   popular?: boolean;
+  /** Missing or true means bookable. Only an explicit false blocks booking. */
+  available?: boolean;
+  unavailableNote?: string;
 }
 
 export interface City {
@@ -160,7 +163,7 @@ export interface Customer {
 }
 
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'review' | string;
-export type PaymentProvider = 'stripe' | 'dlocal';
+export type PaymentProvider = 'stripe' | 'flutterwave' | 'dlocal';
 
 export interface Bootstrap {
   countryCode: string;
