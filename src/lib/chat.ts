@@ -7,6 +7,8 @@ export interface ChatConversation {
   bookingId: string;
   role: 'traveller' | 'guide';
   closed: boolean;
+  /** True when I have blocked the other person in this chat. */
+  blockedByMe?: boolean;
   waitingForGuide: boolean;
   guide: { name: string | null; photoUrl: string | null } | null;
   traveller: { firstName: string | null };
@@ -68,4 +70,10 @@ export async function reportChatMessage(messageId: string): Promise<void> {
   await api(`/api/mobile/chat/messages/${encodeURIComponent(messageId)}/report`, { method: 'POST', body: {} });
 }
 
-export const SAFETY_NOTE = 'Pay only through Gidi Tour. Phone numbers, links and requests for money can’t be sent in chat.';
+/** Block (or unblock) the other person in this chat. Blocked people can't message you and you stop seeing their messages. */
+export async function setChatBlocked(id: string, blocked: boolean): Promise<void> {
+  if (env.mock) { mockConv.blockedByMe = blocked; return wait(undefined, 200); }
+  await api(`/api/mobile/chat/${encodeURIComponent(id)}/block`, { method: blocked ? 'POST' : 'DELETE', body: {} });
+}
+
+export const SAFETY_NOTE = 'Pay only through Gidi Tour. Phone numbers, links and requests for money can’t be sent in chat. Press and hold a message to report it.';

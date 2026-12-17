@@ -3,15 +3,14 @@ import { Alert, FlatList, KeyboardAvoidingView, Platform, TextInput, View } from
 import { Redirect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowUp, ShieldCheck } from 'lucide-react-native';
-import { Avatar } from '@/components/account/Avatar';
+import { ArrowUp, Ellipsis, ShieldCheck } from 'lucide-react-native';
 import { Header } from '@/components/ui/Header';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
 import { toast } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api';
-import { fetchChatMessages, reportChatMessage, sendChatMessage, SAFETY_NOTE, type ChatMessage } from '@/lib/chat';
+import { fetchChatMessages, reportChatMessage, sendChatMessage, setChatBlocked, SAFETY_NOTE, type ChatMessage } from '@/lib/chat';
 import { useAuth } from '@/stores/auth';
 import { colors, fonts, radius } from '@/theme';
 
@@ -68,6 +67,12 @@ export default function ChatScreen() {
     ]);
   }, []);
 
+  const block = useMutation({
+    mutationFn: (blocked: boolean) => setChatBlocked(id, blocked),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['chat', id] }); qc.invalidateQueries({ queryKey: ['chats'] }); },
+    onError: (e) => toast.error((e as Error).message),
+  });
+
   if (status === 'guest') return <Redirect href={{ pathname: '/login', params: { redirectTo: `/messages/${id}` } }} />;
 
   const conv = q.data?.conversation;
@@ -76,11 +81,30 @@ export default function ChatScreen() {
   const closed = !!conv?.closed;
   const waiting = !!conv?.waitingForGuide;
   const messages = q.data?.messages ?? [];
-  const canSend = text.trim().length > 0 && !send.isPending && !closed && !waiting;
+  const blocked = !!conv?.blockedByMe;
+  const canSend = text.trim().length > 0 && !send.isPending && !closed && !waiting && !blocked;
+
+  const openMenu = () => {
+    if (blocked) {
+      Alert.alert(`Unblock ${title}?`, 'You will be able to message each other again.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Unblock', onPress: () => block.mutate(false) },
+      ]);
+    } else {
+      Alert.alert(`Block ${title}?`, 'They will no longer be able to message you, and you will stop seeing their messages. You can unblock them any time. To report a message, press and hold it.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Block', style: 'destructive', onPress: () => block.mutate(true) },
+      ]);
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
-      <Header title={title} right={<Avatar uri={asGuide ? null : conv?.guide?.photoUrl} name={title} size={36} />} />
+      <Header title={title} right={conv ? (
+        <PressableScale onPress={openMenu} accessibilityLabel="Chat options" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+          <Ellipsis size={20} color={colors.ink} />
+        </PressableScale>
+      ) : undefined} />
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginHorizontal: 16, marginBottom: 6, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.greenSoft, borderRadius: radius.md }}>
         <ShieldCheck size={16} color={colors.greenDeep} />
         <Text v="caption" color={colors.greenDeep} style={{ flex: 1 }}>{SAFETY_NOTE}</Text>
@@ -111,6 +135,13 @@ export default function ChatScreen() {
         ) : null}
         {closed ? (
           <View style={{ padding: 16, paddingBottom: insets.bottom + 16 }}><Text v="small" color={colors.muted} center>This chat has ended.</Text></View>
+        ) : blocked ? (
+          <View style={{ padding: 16, paddingBottom: insets.bottom + 16, alignItems: 'center', gap: 6 }}>
+            <Text v="small" color={colors.muted} center>You blocked {title}. Their messages are hidden.</Text>
+            <PressableScale onPress={openMenu} style={{ paddingVertical: 8, paddingHorizontal: 16 }}>
+              <Text v="bodyStrong" color={colors.greenDeep}>Unblock</Text>
+            </PressableScale>
+          </View>
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 10 }}>
             <TextInput
