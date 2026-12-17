@@ -1,3 +1,4 @@
+import { unregisterPush } from '@/lib/push';
 import { create } from 'zustand';
 import { configureApi } from '@/lib/api';
 import { secure } from '@/lib/storage';
@@ -48,6 +49,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     set({ token, user, status: 'authed' });
   },
   async signOut() {
+    await unregisterPush(); // must run while the sign-in token still exists
     dropPrivateData();
     useBookingDraft.getState().reset(); // holds the last person's phone number and notes
     await secure.remove(TOKEN_KEY);

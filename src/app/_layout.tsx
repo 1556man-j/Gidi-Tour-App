@@ -12,6 +12,7 @@ import { queryClient, isOfflineSafe } from '@/lib/queryClient';
 import { installCrashReporting } from '@/lib/crash';
 import { reportCrash } from '@/lib/engage';
 import { SavedSync } from '@/components/SavedSync';
+import { PushSetup } from '@/components/PushSetup';
 import { useFonts } from 'expo-font';
 import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold, Geist_800ExtraBold } from '@expo-google-fonts/geist';
 import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
@@ -62,6 +63,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
           <SavedSync />
+          <PushSetup />
           <PaymentsProvider>
             <StatusBar style="dark" />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream }, animation: 'slide_from_right' }}>
